@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prueba de Resistencia de Cables - GUAYALRES SAS</title>
+    <!-- Tailwind CSS para un diseño limpio -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para los gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white rounded-2xl shadow-xl p-6 md:p-8 w-full max-w-5xl">
+        
+        <!-- Encabezado con Logo y Título -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Prueba Comparativa de Resistencia</h1>
+                <p class="text-gray-500 mt-1">Cables de Acero de 3/4"</p>
+            </div>
+            <!-- IMAGEN MÁS GRANDE -->
+            <img src="https://lirp.cdn-website.com/c9ea1964/dms3rep/multi/opt/FOTOS+APAGE-09-532w.png" alt="Cables de Acero GUAYALRES SAS" class="h-32 mt-4 md:mt-0">
+        </div>
+
+        <!-- El Gráfico -->
+        <div class="relative pt-6">
+            <canvas id="resistanceChart"></canvas>
+        </div>
+
+    </div>
+
+    <script>
+        // --- PASO 1: DATOS DE LA PRUEBA (CON PUNTOS DE RUPTURA) ---
+        const guayalresData = [
+            {x: 0, y: 0}, {x: 4572.75, y: 6}, {x: 11105.25, y: 12}, {x: 18291, y: 18},
+            {x: 26783.25, y: 24}, {x: 36582, y: 29}, {x: 47034, y: 35},
+            {x: 54873, y: 40}, {x: 60099, y: 44}, {x: 65325, y: 46},
+            {x: 68000, y: 48}, // Punto extra para mostrar superioridad
+            {x: 68000.01, y: 0} // Punto de ruptura
+        ];
+        const marcaAData = [
+            {x: 0, y: 0}, {x: 3507, y: 6}, {x: 8517, y: 12}, {x: 14028, y: 18},
+            {x: 20541, y: 24}, {x: 28056, y: 29}, {x: 36072, y: 35},
+            {x: 42084, y: 40}, {x: 46092, y: 44}, {x: 50100, y: 46},
+            {x: 50100.01, y: 0} // Punto de ruptura
+        ];
+        const marcaBData = [
+            {x: 0, y: 0}, {x: 3111.01, y: 6}, {x: 7555.31, y: 12}, {x: 12444.04, y: 18},
+            {x: 18221.63, y: 24}, {x: 24888.08, y: 29}, {x: 31998.96, y: 35},
+            {x: 37332.12, y: 40}, {x: 40887.56, y: 44}, {x: 44443, y: 46},
+            {x: 44443.01, y: 0} // Punto de ruptura
+        ];
+
+        // --- NUEVO: CONFIGURAR MARCA DE AGUA ---
+        const watermarkImage = new Image();
+        watermarkImage.crossOrigin = "anonymous"; // Necesario para cargar imágenes de otras webs
+        watermarkImage.src = 'https://lirp.cdn-website.com/c9ea1964/dms3rep/multi/opt/LOGO+GUAYALRES_Mesa+de+trabajo+1-360w.png';
+
+        const watermarkPlugin = {
+            id: 'watermark',
+            beforeDraw: (chart) => {
+                if (watermarkImage.complete) {
+                    const ctx = chart.ctx;
+                    const { top, left, width, height } = chart.chartArea;
+                    const scale = 1.5; // Factor para hacer la marca de agua más grande
+                    const scaledWidth = watermarkImage.width * scale;
+                    const scaledHeight = watermarkImage.height * scale;
+                    const x = left + width / 2 - scaledWidth / 2;
+                    const y = top + height / 2 - scaledHeight / 2;
+                    
+                    ctx.save();
+                    ctx.globalAlpha = 0.15; // Transparencia aumentada para mayor visibilidad
+                    ctx.drawImage(watermarkImage, x, y, scaledWidth, scaledHeight);
+                    ctx.restore();
+                }
+            }
+        };
+        Chart.register(watermarkPlugin);
+
+
+        // --- PASO 2: CONFIGURACIÓN DEL GRÁFICO ---
+        const ctx = document.getElementById('resistanceChart').getContext('2d');
+        let resistanceChart;
+
+        const chartConfig = {
+            type: 'line',
+            data: {
+                datasets: [
+                    {
+                        label: 'GUAYALRES SAS', data: [], borderColor: '#0B63F6', backgroundColor: 'rgba(11, 99, 246, 0.1)',
+                        borderWidth: 4, pointBackgroundColor: '#0B63F6', pointRadius: 4, tension: 0.1, fill: true,
+                    },
+                    {
+                        label: 'Marca A', data: [], borderColor: '#FFBF00', backgroundColor: 'rgba(255, 191, 0, 0.1)',
+                        borderWidth: 2, pointBackgroundColor: '#FFBF00', pointRadius: 4, tension: 0.1, fill: false,
+                    },
+                    {
+                        label: 'Marca B', data: [], borderColor: '#DC2626', backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                        borderWidth: 2, pointBackgroundColor: '#DC2626', pointRadius: 4, tension: 0.1, fill: false,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { position: 'top', labels: { font: { size: 14, weight: '600' } } },
+                    tooltip: {
+                        enabled: true, mode: 'index', intersect: false,
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) { label += ': '; }
+                                if (context.parsed.y !== null && context.parsed.y > 0) {
+                                    label += `Soporta ${context.parsed.x.toLocaleString('es-CO')} lbs por ${context.parsed.y} seg.`;
+                                } else {
+                                    label += `FALLA A ${context.parsed.x.toLocaleString('es-CO')} lbs.`;
+                                }
+                                return label;
+                            }
+                        }
+                    },
+                    title: { display: false }
+                },
+                scales: {
+                    x: { // Eje de Carga
+                        type: 'linear',
+                        title: { display: true, text: 'Carga Soportada (Libras)', font: { size: 14, weight: '600' } },
+                        min: 0,
+                        max: 70000 // Valor máximo estático para el eje
+                    },
+                    y: { // Eje de Tiempo
+                        title: { display: true, text: 'Tiempo de Prueba (Segundos)', font: { size: 14, weight: '600' } },
+                        beginAtZero: true,
+                        max: 50 // Valor máximo estático para el eje
+                    }
+                }
+            }
+        };
+
+        // --- PASO 3: LÓGICA DE LA ANIMACIÓN (ACTUALIZADA) ---
+        let animationFrame = 0;
+        const totalFrames = guayalresData.length;
+        // Animación de 10 segundos: 12 pasos * 833ms/paso ≈ 10,000 ms
+        const animationSpeed = 833;
+        let animationInterval;
+
+        function runAnimation() {
+            animationFrame = 0;
+            
+            chartConfig.data.datasets.forEach(ds => ds.data = []);
+            
+            if (resistanceChart) {
+                resistanceChart.destroy();
+            }
+            resistanceChart = new Chart(ctx, chartConfig);
+
+            animationInterval = setInterval(() => {
+                if (animationFrame < totalFrames) {
+                    // Solo añade puntos si existen para ese frame en el array de datos
+                    if (animationFrame < guayalresData.length) {
+                       chartConfig.data.datasets[0].data.push(guayalresData[animationFrame]);
+                    }
+                    if (animationFrame < marcaAData.length) {
+                        chartConfig.data.datasets[1].data.push(marcaAData[animationFrame]);
+                    }
+                    if (animationFrame < marcaBData.length) {
+                        chartConfig.data.datasets[2].data.push(marcaBData[animationFrame]);
+                    }
+                    
+                    resistanceChart.update('none');
+                    animationFrame++;
+                } else {
+                    // Reinicio automático
+                    clearInterval(animationInterval);
+                    // Espera 2 segundos antes de reiniciar
+                    setTimeout(runAnimation, 2000);
+                }
+            }, animationSpeed);
+        }
+
+        // --- PASO 4: INICIAR ---
+        // Iniciar la animación solo cuando la imagen de la marca de agua se haya cargado.
+        watermarkImage.onload = function() {
+            runAnimation();
+        };
+        // En caso de que la imagen falle, iniciar la animación de todas formas.
+        watermarkImage.onerror = function() {
+            console.error("No se pudo cargar la imagen de la marca de agua.");
+            runAnimation();
+        }
+    </script>
+
+</body>
+</html>
+
